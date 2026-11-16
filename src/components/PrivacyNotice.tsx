@@ -4,18 +4,20 @@ import { useEffect } from "react";
 import { X } from "lucide-react";
 
 // The privacy notice text, shared by the in-survey pop-up and the /privacy page.
-export function PrivacyText() {
+// career: the wording for the Career Survey (recruitment).
+export function PrivacyText({ career }: { career?: boolean }) {
   return (
     <div className="text-[15px] leading-relaxed">
       <p>
-        This Financial Wellness Survey is run by financial advisors of the Supernova Agency of AIA Philippines.
+        This {career ? "Career Survey" : "Financial Wellness Survey"} is run by financial advisors of the Supernova Agency of AIA Philippines.
       </p>
       <h3 className="mt-5 font-display font-semibold">What we collect</h3>
       <p>Your answers to the survey and, only if you choose to give them, your name, mobile number, gender, civil status and date of birth.</p>
       <h3 className="mt-5 font-display font-semibold">How we use it</h3>
       <p>
-        To understand the financial priorities of the people we serve and, if you agree to be contacted, so the advisor
-        who gave you the survey can reach you about your goals. We don&rsquo;t sell your details or share them outside the agency.
+        {career
+          ? "To understand what people look for in a career and, if you agree to be contacted, so the advisor who gave you the survey can reach you about career opportunities with the agency."
+          : "To understand the financial priorities of the people we serve and, if you agree to be contacted, so the advisor who gave you the survey can reach you about your goals."} We don&rsquo;t sell your details or share them outside the agency.
       </p>
       <h3 className="mt-5 font-display font-semibold">Your choices</h3>
       <p>
@@ -28,7 +30,7 @@ export function PrivacyText() {
 }
 
 // The notice as a pop-up over the survey, so respondents never leave the page.
-export function PrivacyPopup({ onClose }: { onClose: () => void }) {
+export function PrivacyPopup({ onClose, career }: { onClose: () => void; career?: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -46,7 +48,7 @@ export function PrivacyPopup({ onClose }: { onClose: () => void }) {
         </button>
         <h2 id="privacy-title" className="pr-10 font-display text-xl font-bold tracking-tight">Privacy notice</h2>
         <div className="mt-2 h-1 w-10 rounded bg-accent" />
-        <div className="mt-4"><PrivacyText /></div>
+        <div className="mt-4"><PrivacyText career={career} /></div>
       </div>
     </div>
   );

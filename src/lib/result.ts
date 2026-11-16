@@ -33,7 +33,7 @@ export function unpack(x: Record<string, number | number[]>): Answers {
 }
 
 export const toResult = (r: SurveyResponse, advisorMobile: string): Result => ({
-  n: firstName(r.contact.name), a: r.advisor, m: advisorMobile, e: r.eventName, x: pack(r.answers),
+  n: firstName(r.contact.name), a: r.advisor, m: advisorMobile, e: r.eventName, x: pack(r.answers as Answers), // the Snapshot is for the Financial Wellness Survey only
 });
 
 // The answers behind a result (older links: priorities only).

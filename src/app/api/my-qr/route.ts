@@ -25,14 +25,14 @@ export async function GET(req: Request) {
     const q = new URLSearchParams({ a: advisor, ...(mobile ? { m: mobile } : {}), s });
     return Response.json({ name: "", active: true, path: `/e/${PERSONAL_TOKEN}?${q}`, isLeader: false });
   }
-  const rows = await sql`SELECT name, public_token, active, leader FROM events WHERE id = ${id}`;
+  const rows = await sql`SELECT name, public_token, active, leader, survey FROM events WHERE id = ${id}`;
   const e = rows[0];
   if (!e) return Response.json({ error: "Event not found." }, { status: 404 });
   const s = await qrSig(e.public_token, advisor, mobile);
   if (!s) return Response.json({ error: "Personal QR codes aren't set up yet." }, { status: 503 });
   const q = new URLSearchParams({ a: advisor, ...(mobile ? { m: mobile } : {}), s });
   return Response.json({
-    name: e.name, active: e.active, path: `/e/${e.public_token}?${q}`,
+    name: e.name, active: e.active, survey: e.survey, path: `/e/${e.public_token}?${q}`,
     isLeader: !!e.leader && String(e.leader).toLowerCase() === advisor.toLowerCase(),
   });
 }

@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, CloudOff, Eye, EyeOff, QrCode, ShieldCheck, UserRound } from "lucide-react";
 import { SetupScreen } from "@/components/SetupScreen";
 import { ResultScreen } from "@/components/ResultScreen";
+import { CareerThanks } from "@/components/CareerThanks";
 import { MyQr } from "@/components/MyQr";
 import { getMobile, getSetup, pendingCount, queue, saveSetup, sync, type Setup } from "@/lib/device";
-import { DEFAULT_SURVEY, type SurveyId } from "@/lib/surveys";
+import { DEFAULT_SURVEY, isCandidateSurvey, type SurveyId } from "@/lib/surveys";
 import { FORMS } from "@/lib/forms";
 import type { SurveyResponse } from "@/lib/survey";
 
@@ -113,7 +114,10 @@ export default function Home() {
       {myQr && <MyQr eventId={setup.eventId} eventName={setup.eventName} advisor={setup.advisor} mobile={getMobile(setup.advisor)} onClose={closeMyQr}
         onReconfirm={() => { setMyQr(false); setChanging("advisor"); }} />}
 
-      {done ? (
+      {done && isCandidateSurvey(done.survey) ? (
+        // Career Survey: candidates get a thank-you with the career talk next step, not a Snapshot.
+        <CareerThanks response={done} advisorMobile={getMobile(done.advisor)} onNext={next} />
+      ) : done ? (
         // The Quick Result is for respondents who left their contact details; everyone else is thanked.
         done.consent ? (
           <ResultScreen response={done} advisorMobile={getMobile(done.advisor)} onNext={next} />

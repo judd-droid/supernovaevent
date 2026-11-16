@@ -45,13 +45,16 @@ export type Contact = {
   birthDate: string;
 };
 
+// Any variant's answers (the Career Survey's are in src/lib/career.ts).
+export type AnyAnswers = Answers | import("@/lib/career").CareerAnswers;
+
 export type SurveyResponse = {
   id: string;
   eventId: string;
   eventName: string;
   survey: string;
   advisor: string;
-  answers: Answers;
+  answers: AnyAnswers;
   contact: Contact;
   consent: boolean;
   createdAt: string;

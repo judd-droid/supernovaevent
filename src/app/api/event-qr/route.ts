@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   if (!sql) return notConfigured();
   const p = new URL(req.url).searchParams;
   const id = p.get("id") ?? "";
-  const rows = await sql`SELECT name, public_token, leader, active FROM events WHERE id = ${id}`;
+  const rows = await sql`SELECT name, public_token, leader, active, survey FROM events WHERE id = ${id}`;
   const e = rows[0];
   if (!e) return Response.json({ error: "Event not found." }, { status: 404 });
   const cookie = req.headers.get("cookie") ?? "";
@@ -24,5 +24,5 @@ export async function GET(req: Request) {
   if (!admin && !isLeader) {
     return Response.json({ error: "Only the event's team leader can open the booth QR code, after confirming their agent code on this device (Switch advisor). Everyone else uses their own QR code from the top bar." }, { status: 403 });
   }
-  return Response.json({ name: e.name, token: e.public_token, leader: e.leader, active: e.active });
+  return Response.json({ name: e.name, token: e.public_token, leader: e.leader, active: e.active, survey: e.survey });
 }

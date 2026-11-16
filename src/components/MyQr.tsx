@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Check, Copy, QrCode, Share2, X } from "lucide-react";
+import { isCandidateSurvey } from "@/lib/surveys";
 
-type Info = { name: string; active: boolean; path: string; isLeader: boolean };
+type Info = { name: string; active: boolean; path: string; isLeader: boolean; survey?: string };
 
 // The signed-in advisor's own QR code. Scans of it are this advisor's leads. With an
 // event, the code is for that event; "No event" gives their personal code, tied to no
@@ -85,7 +86,7 @@ export function MyQr({ eventId, eventName, advisor, mobile, onClose, onReconfirm
         )}
 
         <p className="mt-4 inline-block rounded-lg bg-accent px-4 py-2 font-semibold text-white">
-          Get your FREE Financial Wellness Snapshot!
+          {!personal && isCandidateSurvey(info?.survey) ? "Get invited to our FREE career talk!" : "Get your FREE Financial Wellness Snapshot!"}
         </p>
         {qr ? <img src={qr} alt={`QR code for ${advisor}'s survey`} className="mt-4 w-full max-w-[360px]" />
           : <div className="mt-4 aspect-square w-full max-w-[360px] rounded-xl bg-background" />}

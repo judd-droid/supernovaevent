@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ChartColumn, CalendarX, Download, Plus, QrCode, Ticket, Trash2 } from "lucide-react";
 import type { Answers, Contact } from "@/lib/survey";
-import { DEFAULT_SURVEY, SURVEYS, surveyLabel } from "@/lib/surveys";
+import type { CareerAnswers } from "@/lib/career";
+import { DEFAULT_SURVEY, SURVEYS, isCandidateSurvey, surveyLabel } from "@/lib/surveys";
 
 type Ev = {
   id: string; name: string; date: string | null; venue: string; active: boolean; survey: string; responses: number;
@@ -12,8 +13,13 @@ type Ev = {
 };
 type Row = {
   id: string; event_id: string; advisor: string; created_at: string; reassigned_from: string | null;
-  data: { eventName?: string; source?: string; answers: Answers; contact: Contact; consent: boolean };
+  data: { eventName?: string; survey?: string; source?: string; answers: Answers; contact: Contact; consent: boolean };
 };
+
+// Career Survey rows are candidates; their answers have other fields.
+const candidate = (r: Row) => isCandidateSurvey(r.data.survey);
+const careerOf = (r: Row) => r.data.answers as unknown as CareerAnswers;
+const list = (v: unknown) => (Array.isArray(v) ? v : []) as string[];
 
 type SortKey = "newest" | "oldest" | "interest" | "name" | "advisor";
 
@@ -184,9 +190,12 @@ export default function Admin() {
   };
 
   const exportCsv = () => {
-    const head = ["Date", "Event", "Advisor", "Name", "Mobile", "Gender", "Civil status", "Date of birth", "Consent",
-      "Q1 Saving for", "Q2 Top 3", "Q3 Household role", "Q4 Dependents", "Q5 Money kept in", "Q6 Satisfaction",
-      "Q7 Retirement", "Q8 Emergency cover", "Q9 Interested", "Q10 Contact by", "Preferred time"];
+    // Financial Wellness columns, then the Career Survey's; each row fills its own survey's.
+    const head = ["Date", "Event", "Advisor", "Survey", "Name", "Mobile", "Gender", "Civil status", "Date of birth", "Consent",
+      "Interested", "Contact by", "Preferred time",
+      "FWS Q1 Saving for", "FWS Q2 Top 3", "FWS Q3 Household role", "FWS Q4 Dependents", "FWS Q5 Money kept in", "FWS Q6 Satisfaction",
+      "FWS Q7 Retirement", "FWS Q8 Emergency cover",
+      "Career Q1 Right now", "Career Q2 Matters most", "Career Q3 Time", "Career Q4 Education", "Career Q5 Financial advising"];
     // Respondents type some of these fields. A value starting with = + - @ (or a tab or
     // return) would run as a formula in Excel or Sheets, so it's prefixed with an apostrophe.
     const cell = (v: unknown) => {
@@ -195,12 +204,20 @@ export default function Admin() {
       const safe = risky ? `'${s}` : s;
       return `"${safe.replace(/"/g, '""')}"`;
     };
-    const lines = shown.map(({ data: { answers: a, contact: c, consent }, ...r }) => [
-      when(r.created_at), evName.get(r.event_id) ?? r.event_id, r.advisor, c.name, c.mobile, c.gender, c.civilStatus, c.birthDate,
-      consent ? "Yes" : "No", [...a.saving, a.savingOther].filter(Boolean).join("; "), a.ranked.join("; "), a.role, a.dependents,
-      [...a.where, a.whereOther].filter(Boolean).join("; "), a.satisfied, a.retirement, a.emergency, a.interest,
-      a.contactBy.join("; "), a.contactWhen,
-    ].map(cell).join(","));
+    const lines = shown.map((r) => {
+      const { answers: a, contact: c, consent } = r.data;
+      const k = careerOf(r);
+      const fws = candidate(r) ? Array(8).fill("") : [
+        [...list(a.saving), a.savingOther].filter(Boolean).join("; "), list(a.ranked).join("; "), a.role, a.dependents,
+        [...list(a.where), a.whereOther].filter(Boolean).join("; "), a.satisfied, a.retirement, a.emergency];
+      const career = candidate(r) ? [
+        k.status || k.statusOther, list(k.ranked).join("; "), k.time, k.education, k.considered] : Array(5).fill("");
+      return [
+        when(r.created_at), evName.get(r.event_id) ?? r.event_id, r.advisor, candidate(r) ? "Career (candidate)" : "Financial Wellness",
+        c.name, c.mobile, c.gender, c.civilStatus, c.birthDate, consent ? "Yes" : "No",
+        a.interest, list(a.contactBy).join("; "), a.contactWhen, ...fws, ...career,
+      ].map(cell).join(",");
+    });
     const blob = new Blob(["﻿" + [head.map(cell).join(","), ...lines].join("\n")], { type: "text/csv" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
@@ -406,9 +423,10 @@ export default function Admin() {
                 <button onClick={() => setOpen(open === r.id ? null : r.id)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{c.name || "No name given"}{c.mobile && <span className="text-muted"> · {c.mobile}</span>}
+                      {candidate(r) && <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">Candidate</span>}
                       {r.data.source === "qr" && <span className="ml-2 rounded-full bg-background px-2 py-0.5 text-xs text-muted">Scanned QR</span>}</div>
                     <div className="text-sm text-muted">
-                      {when(r.created_at)} · {evName.get(r.event_id) ?? (r.event_id ? "" : "No event")} · Top: {a.ranked[0] ?? "-"} · {a.interest || "-"}
+                      {when(r.created_at)} · {evName.get(r.event_id) ?? (r.event_id ? "" : "No event")} · {candidate(r) ? "Values" : "Top"}: {list(a.ranked)[0] ?? "-"} · {a.interest || "-"}
                     </div>
                   </div>
                   <div className="text-right text-sm">
@@ -419,15 +437,24 @@ export default function Admin() {
                 </div>
                 {open === r.id && (
                   <div className="mt-3 grid gap-x-6 gap-y-1 rounded-lg bg-background p-3 text-sm md:grid-cols-2">
-                    <div><b>Saving for:</b> {[...a.saving, a.savingOther].filter(Boolean).join(", ") || "-"}</div>
-                    <div><b>Top 3:</b> {a.ranked.join(", ") || "-"}</div>
+                    {candidate(r) ? (() => { const k = careerOf(r); return (<>
+                      <div><b>Right now:</b> {k.status || k.statusOther || "-"}</div>
+                      <div><b>Matters most:</b> {list(k.ranked).join(", ") || "-"}</div>
+                      <div><b>Time:</b> {k.time || "-"}</div>
+                      <div><b>Education:</b> {k.education || "-"}</div>
+                      <div><b>Financial advising:</b> {k.considered || "-"}</div>
+                      <div><b>Career talk:</b> {k.interest || "-"}</div>
+                    </>); })() : (<>
+                    <div><b>Saving for:</b> {[...list(a.saving), a.savingOther].filter(Boolean).join(", ") || "-"}</div>
+                    <div><b>Top 3:</b> {list(a.ranked).join(", ") || "-"}</div>
                     <div><b>Household role:</b> {a.role || "-"}</div>
                     <div><b>Dependents:</b> {a.dependents || "-"}</div>
-                    <div><b>Money kept in:</b> {[...a.where, a.whereOther].filter(Boolean).join(", ") || "-"}</div>
+                    <div><b>Money kept in:</b> {[...list(a.where), a.whereOther].filter(Boolean).join(", ") || "-"}</div>
                     <div><b>Satisfaction:</b> {a.satisfied || "-"}</div>
                     <div><b>Retirement:</b> {a.retirement || "-"}</div>
                     <div><b>Emergency cover:</b> {a.emergency || "-"}</div>
-                    <div><b>Contact by:</b> {a.contactBy.join(", ") || "-"} {a.contactWhen && `(${a.contactWhen})`}</div>
+                    </>)}
+                    <div><b>Contact by:</b> {list(a.contactBy).join(", ") || "-"} {a.contactWhen && `(${a.contactWhen})`}</div>
                     <div><b>Details:</b> {[c.gender, c.civilStatus, c.birthDate].filter(Boolean).join(", ") || "-"} · Consent: {consent ? "Yes" : "No"}</div>
                     <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 md:col-span-2">
                       <label className="flex items-center gap-2">

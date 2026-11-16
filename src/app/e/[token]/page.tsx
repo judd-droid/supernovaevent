@@ -2,7 +2,8 @@
 
 import { use, useEffect, useState } from "react";
 import { FORMS } from "@/lib/forms";
-import { DEFAULT_SURVEY, type SurveyId } from "@/lib/surveys";
+import { CareerThanks } from "@/components/CareerThanks";
+import { DEFAULT_SURVEY, isCandidateSurvey, type SurveyId } from "@/lib/surveys";
 import { resultLink, toResult } from "@/lib/result";
 import type { SurveyResponse } from "@/lib/survey";
 
@@ -19,6 +20,8 @@ export default function SelfService({ params }: { params: Promise<{ token: strin
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [thanks, setThanks] = useState(false);
+  // A Career Survey ends on a thank-you with the career talk next step (no Snapshot).
+  const [career, setCareer] = useState<SurveyResponse | null>(null);
   // An advisor's own code adds a, m and s (signed); they travel with the answers.
   const [own, setOwn] = useState<{ a?: string; m?: string; s?: string }>({});
 
@@ -50,6 +53,8 @@ export default function SelfService({ params }: { params: Promise<{ token: strin
 
       {!ev ? (
         <p className="py-16 text-center text-muted">{error}</p>
+      ) : career ? (
+        <CareerThanks response={career} advisorMobile={ev.leaderMobile} />
       ) : thanks ? (
         <div className="mx-auto max-w-xl py-16 text-center">
           <h1 className="font-display text-3xl font-bold tracking-tight">Thank you for your time!</h1>
@@ -75,7 +80,8 @@ export default function SelfService({ params }: { params: Promise<{ token: strin
               });
               const d = await res.json().catch(() => ({}));
               if (!res.ok) throw new Error(d.error ?? "");
-              if (consent) window.location.href = resultLink(window.location.origin, toResult(r, ev.leaderMobile));
+              if (isCandidateSurvey(ev.survey)) { setCareer(r); window.scrollTo(0, 0); }
+              else if (consent) window.location.href = resultLink(window.location.origin, toResult(r, ev.leaderMobile));
               else { setThanks(true); window.scrollTo(0, 0); }
             } catch (e) {
               setSendError(e instanceof Error && e.message ? e.message : "Couldn't send your answers. Check your internet connection and tap Submit again.");

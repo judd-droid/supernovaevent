@@ -74,7 +74,7 @@ function multi(rows: StatRow[], key: "saving" | "where" | "contactBy"): Count[] 
   return optionsOf(key).map((o) => ({ label: short(o), n: rows.filter((r) => (r.data.answers[key] as string[]).includes(o)).length }));
 }
 
-function age(birth: string, at: Date): number | null {
+export function age(birth: string, at: Date): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birth);
   if (!m) return null;
   let a = at.getFullYear() - Number(m[1]);
@@ -82,7 +82,7 @@ function age(birth: string, at: Date): number | null {
   return a > 0 && a < 110 ? a : null;
 }
 
-const hourOf = (iso: string) => Number(new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "numeric", hour12: false }).format(new Date(iso))) % 24;
+export const hourOf = (iso: string) => Number(new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "numeric", hour12: false }).format(new Date(iso))) % 24;
 export const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 
 // Why this lead is worth an early call, strongest first.

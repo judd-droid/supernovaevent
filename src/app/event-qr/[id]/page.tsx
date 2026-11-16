@@ -4,8 +4,9 @@ import { use, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Download, Printer } from "lucide-react";
 import { getSetup } from "@/lib/device";
+import { isCandidateSurvey } from "@/lib/surveys";
 
-type Info = { name: string; token: string; leader: string | null; active: boolean };
+type Info = { name: string; token: string; leader: string | null; active: boolean; survey?: string };
 
 // The event's QR code, to print or show on a screen at the booth. Respondents scan
 // it to answer the survey on their own phones.
@@ -42,11 +43,11 @@ export default function EventQr({ params }: { params: Promise<{ id: string }> })
             </p>
           )}
           <img src="/supernova-logo.png" alt="Supernova Financial" className="h-10 w-auto" />
-          <h1 className="mt-8 font-display text-4xl font-bold tracking-tight">Financial Wellness Survey</h1>
+          <h1 className="mt-8 font-display text-4xl font-bold tracking-tight">{isCandidateSurvey(info.survey) ? "Career Survey" : "Financial Wellness Survey"}</h1>
           <div className="mx-auto mt-3 h-1 w-14 rounded bg-accent" />
           <p className="mt-4 text-xl">Scan with your phone camera to answer in a few minutes.</p>
           <p className="mt-4 inline-block rounded-lg bg-accent px-5 py-2.5 text-lg font-semibold text-white [print-color-adjust:exact]">
-            Get your FREE Financial Wellness Snapshot!
+            {isCandidateSurvey(info.survey) ? "Get invited to our FREE career talk!" : "Get your FREE Financial Wellness Snapshot!"}
           </p>
           {qr ? <img src={qr} alt="QR code for the survey" className="mt-8 w-full max-w-[420px]" />
             : <div className="mt-8 aspect-square w-full max-w-[420px] rounded-xl bg-background" />}
