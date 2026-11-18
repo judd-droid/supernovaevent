@@ -1,5 +1,5 @@
 import { db, notConfigured } from "@/lib/db";
-import { PERSONAL_TOKEN, qrSig } from "@/lib/qrsign";
+import { PERSONAL_CAREER_TOKEN, PERSONAL_TOKEN, personalSurvey, qrSig } from "@/lib/qrsign";
 import { deviceHasAdvisor } from "@/lib/advisor-cookie";
 
 export const dynamic = "force-dynamic";
@@ -20,10 +20,12 @@ export async function GET(req: Request) {
     return Response.json({ error: "Confirm your agent code on this device to open your QR code.", reconfirm: true }, { status: 403 });
   }
   if (!id) {
-    const s = await qrSig(PERSONAL_TOKEN, advisor, mobile);
+    // kind=career: the recruitment code (Career Survey); otherwise the sales code.
+    const token = p.get("kind") === "career" ? PERSONAL_CAREER_TOKEN : PERSONAL_TOKEN;
+    const s = await qrSig(token, advisor, mobile);
     if (!s) return Response.json({ error: "Personal QR codes aren't set up yet." }, { status: 503 });
     const q = new URLSearchParams({ a: advisor, ...(mobile ? { m: mobile } : {}), s });
-    return Response.json({ name: "", active: true, path: `/e/${PERSONAL_TOKEN}?${q}`, isLeader: false });
+    return Response.json({ name: "", active: true, survey: personalSurvey(token), path: `/e/${token}?${q}`, isLeader: false });
   }
   const rows = await sql`SELECT name, public_token, active, leader, survey FROM events WHERE id = ${id}`;
   const e = rows[0];

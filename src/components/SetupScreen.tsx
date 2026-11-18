@@ -63,13 +63,21 @@ export function SetupScreen({ current, only, onDone, onCancel }: {
 
       {step === "event" ? (
         <div className="mt-6">
-          {/* The personal QR code comes first, styled like the events: it's always open. */}
+          {/* The two personal QR codes come first, styled like the events: they're always open. */}
           <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
             <Link href="/my-qr" className="flex w-full items-center gap-3 px-4 py-4 text-left active:bg-background">
               <QrCode size={20} className="shrink-0 text-accent" />
               <div className="min-w-0 flex-1">
-                <div className="font-display text-[17px] font-semibold">My personal QR code</div>
-                <div className="text-sm text-muted">No event: its surveys come to you as leads, any time</div>
+                <div className="font-display text-[17px] font-semibold">My personal QR code for sales</div>
+                <div className="text-sm text-muted">Financial Wellness Survey, no event needed. Respondents come to you as client leads.</div>
+              </div>
+              <ChevronRight size={18} className="shrink-0 text-muted" />
+            </Link>
+            <Link href="/my-qr?kind=career" className="flex w-full items-center gap-3 px-4 py-4 text-left active:bg-background">
+              <QrCode size={20} className="shrink-0 text-accent" />
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-[17px] font-semibold">My personal QR code for recruitment</div>
+                <div className="text-sm text-muted">Career Survey, no event needed. Respondents come to you as candidates.</div>
               </div>
               <ChevronRight size={18} className="shrink-0 text-muted" />
             </Link>

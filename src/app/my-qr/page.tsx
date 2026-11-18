@@ -19,11 +19,14 @@ export default function MyQrPage() {
   const [codeError, setCodeError] = useState("");
   const [picked, setPicked] = useState("");
   const [ready, setReady] = useState(false);
+  // ?kind=career is the recruitment code (Career Survey); otherwise the sales code.
+  const [kind, setKind] = useState<"sales" | "career">("sales");
 
   // Device storage is only readable after mount: start from the advisor this device is set to.
   useEffect(() => {
     const s = getSetup();
     /* eslint-disable react-hooks/set-state-in-effect -- one read of device storage on mount */
+    if (new URLSearchParams(window.location.search).get("kind") === "career") setKind("career");
     if (s?.advisor) setMobile(getMobile(s.advisor));
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -43,7 +46,7 @@ export default function MyQrPage() {
   };
 
   if (!ready) return null;
-  if (advisor) return <MyQr advisor={advisor} mobile={mobile} onClose={() => { window.location.href = "/"; }} onReconfirm={() => setAdvisor("")} />;
+  if (advisor) return <MyQr advisor={advisor} mobile={mobile} kind={kind} onClose={() => { window.location.href = "/"; }} onReconfirm={() => setAdvisor("")} />;
 
   return (
     <main className="mx-auto w-full max-w-2xl px-5 pb-16 pt-8">
@@ -51,11 +54,14 @@ export default function MyQrPage() {
         <img src="/supernova-logo.png" alt="Supernova" className="h-6 w-auto" />
         <Link href="/" className="text-sm text-muted underline">Back</Link>
       </header>
-      <h1 className="mt-6 font-display text-2xl font-bold tracking-tight">Your personal QR code</h1>
+      <h1 className="mt-6 font-display text-2xl font-bold tracking-tight">
+        {kind === "career" ? "Your recruitment QR code" : "Your sales QR code"}
+      </h1>
       <div className="mt-3 h-1 w-12 rounded bg-accent" />
       <p className="mt-4 text-sm text-muted">
-        For surveys outside an event. Anyone who scans it answers the survey on their own phone, and their answers come to
-        your Logger as a lead with no event name.
+        {kind === "career"
+          ? "The Career Survey, any time, no event needed. Anyone who scans it answers on their own phone, and comes to your Logger as a candidate."
+          : "The Financial Wellness Survey, any time, no event needed. Anyone who scans it answers on their own phone, and comes to your Logger as a client lead."}
       </p>
 
       <form onSubmit={lookUp} className="mt-6 flex gap-2">

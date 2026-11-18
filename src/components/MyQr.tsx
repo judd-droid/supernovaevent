@@ -12,8 +12,10 @@ type Info = { name: string; active: boolean; path: string; isLeader: boolean; su
 // event (its leads carry no event name), and comes with its link to copy or share
 // (chats, posts). Event codes are shown on screen only. The advisor's name and the
 // event sit under the code so a wrong advisor or event is caught before a scan.
-export function MyQr({ eventId, eventName, advisor, mobile, onClose, onReconfirm }: {
+export function MyQr({ eventId, eventName, advisor, mobile, kind = "sales", onClose, onReconfirm }: {
   eventId?: string; eventName?: string; advisor: string; mobile: string; onClose: () => void;
+  /** The personal code to show: sales (Financial Wellness Survey) or career (Career Survey, recruitment). */
+  kind?: "sales" | "career";
   /** Opens the agent-code step, for a device that hasn't confirmed this advisor yet. */
   onReconfirm?: () => void;
 }) {
@@ -30,10 +32,13 @@ export function MyQr({ eventId, eventName, advisor, mobile, onClose, onReconfirm
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { window.prompt("Copy your survey link:", link); }
   };
-  const share = () => navigator.share?.({ title: "Free Financial Wellness Snapshot", text: "Answer a short survey and get your free Financial Wellness Snapshot:", url: link }).catch(() => {});
+  const careerCode = isCandidateSurvey(info?.survey);
+  const share = () => navigator.share?.(careerCode
+    ? { title: "Free career talk", text: "Answer a short career survey and get invited to our free career talk:", url: link }
+    : { title: "Free Financial Wellness Snapshot", text: "Answer a short survey and get your free Financial Wellness Snapshot:", url: link }).catch(() => {});
 
   useEffect(() => {
-    const q = new URLSearchParams({ id, advisor, mobile });
+    const q = new URLSearchParams({ id, advisor, mobile, ...(!id && kind === "career" ? { kind } : {}) });
     fetch(`/api/my-qr?${q}`)
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
@@ -44,7 +49,7 @@ export function MyQr({ eventId, eventName, advisor, mobile, onClose, onReconfirm
         }));
       })
       .catch(() => setError("Couldn't reach the server. Your QR code needs an internet connection."));
-  }, [id, advisor, mobile]);
+  }, [id, advisor, mobile, kind]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -86,7 +91,7 @@ export function MyQr({ eventId, eventName, advisor, mobile, onClose, onReconfirm
         )}
 
         <p className="mt-4 inline-block rounded-lg bg-accent px-4 py-2 font-semibold text-white">
-          {!personal && isCandidateSurvey(info?.survey) ? "Get invited to our FREE career talk!" : "Get your FREE Financial Wellness Snapshot!"}
+          {careerCode ? "Get invited to our FREE career talk!" : "Get your FREE Financial Wellness Snapshot!"}
         </p>
         {qr ? <img src={qr} alt={`QR code for ${advisor}'s survey`} className="mt-4 w-full max-w-[360px]" />
           : <div className="mt-4 aspect-square w-full max-w-[360px] rounded-xl bg-background" />}

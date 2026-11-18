@@ -1,7 +1,6 @@
 import { db, notConfigured } from "@/lib/db";
 import type { Answers, Contact } from "@/lib/survey";
-import { PERSONAL_TOKEN, qrAdvisor } from "@/lib/qrsign";
-import { DEFAULT_SURVEY } from "@/lib/surveys";
+import { personalSurvey, qrAdvisor } from "@/lib/qrsign";
 import { clientIp, overLimit, tooMany } from "@/lib/ratelimit";
 
 // Contact fields are kept to a sensible length.
@@ -26,7 +25,8 @@ export async function POST(req: Request) {
   if (await overLimit(`survey:ip:${clientIp(req)}`, 40, 10 * 60)) {
     return tooMany("Too many surveys from this connection. Please try again in a few minutes.");
   }
-  const owner_key = b.t === PERSONAL_TOKEN ? `me:${String(b.a ?? "").toLowerCase()}` : `ev:${b.t}:${String(b.a ?? "").toLowerCase()}`;
+  const personal = personalSurvey(b.t);
+  const owner_key = personal ? `me:${String(b.a ?? "").toLowerCase()}` : `ev:${b.t}:${String(b.a ?? "").toLowerCase()}`;
   if (await overLimit(`survey:to:${owner_key}`, 300, 24 * 60 * 60)) {
     return tooMany("This survey link has reached today's limit. Please try again tomorrow.");
   }
@@ -36,14 +36,14 @@ export async function POST(req: Request) {
 
   // An advisor's personal code: the lead is theirs and belongs to no event (event_id
   // is left empty, so the Loggers show no event name).
-  if (b.t === PERSONAL_TOKEN) {
+  if (personal) {
     const own = await qrAdvisor(b.t, b.a, b.m, b.s);
     if (!own) return Response.json({ error: "This survey link isn't valid." }, { status: 404 });
     // A personal link is open any time and can be shared widely: at most 60 an hour each.
     if (await overLimit(`survey:personal-hour:${own.advisor.toLowerCase()}`, 60, 60 * 60)) {
       return tooMany("This survey link is busy right now. Please try again in an hour.");
     }
-    const data = { eventName: "", survey: DEFAULT_SURVEY, source: "qr", qr: "personal", answers: b.answers, contact, consent };
+    const data = { eventName: "", survey: personal, source: "qr", qr: "personal", answers: b.answers, contact, consent };
     await sql`INSERT INTO responses (id, event_id, advisor, data, created_at)
               VALUES (${b.id}, '', ${own.advisor}, ${JSON.stringify(data)}::jsonb, now())
               ON CONFLICT (id) DO NOTHING`;

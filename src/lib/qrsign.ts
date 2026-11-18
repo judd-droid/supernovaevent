@@ -1,3 +1,5 @@
+import { CAREER_SURVEY, DEFAULT_SURVEY, type SurveyId } from "./surveys";
+
 // An advisor's own QR code carries their name (and mobile, for the respondent's
 // Snapshot) with a signature, so a respondent can't edit the link to hand the
 // lead to someone else.
@@ -6,6 +8,16 @@
 // PERSONAL_TOKEN in place of an event's public token. Real event tokens are 16 hex
 // characters, so "me" can never be one.
 export const PERSONAL_TOKEN = "me";
+// The recruitment twin: the same personal code, but it opens the Career Survey
+// and its respondents are candidates.
+export const PERSONAL_CAREER_TOKEN = "me-career";
+
+/** The survey a personal code opens, or null when the token is an event's. */
+export function personalSurvey(token: string | null | undefined): SurveyId | null {
+  if (token === PERSONAL_TOKEN) return DEFAULT_SURVEY;
+  if (token === PERSONAL_CAREER_TOKEN) return CAREER_SURVEY;
+  return null;
+}
 
 // Only QR_SECRET signs codes (no fallback to other secrets, so rotating the
 // Loggers' key or a passcode never breaks codes already shared).

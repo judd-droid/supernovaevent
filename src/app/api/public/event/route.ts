@@ -1,6 +1,5 @@
 import { db, notConfigured } from "@/lib/db";
-import { PERSONAL_TOKEN, qrAdvisor } from "@/lib/qrsign";
-import { DEFAULT_SURVEY } from "@/lib/surveys";
+import { personalSurvey, qrAdvisor } from "@/lib/qrsign";
 
 export const dynamic = "force-dynamic";
 
@@ -12,11 +11,13 @@ export async function GET(req: Request) {
   if (!sql) return notConfigured();
   const p = new URL(req.url).searchParams;
   const t = p.get("t") ?? "";
-  // An advisor's personal code: no event, the default survey, always open.
-  if (t === PERSONAL_TOKEN) {
+  // An advisor's personal code: no event, always open. "me" opens the Financial
+  // Wellness Survey (sales), "me-career" the Career Survey (recruitment).
+  const personal = personalSurvey(t);
+  if (personal) {
     const own = await qrAdvisor(t, p.get("a"), p.get("m"), p.get("s"));
     if (!own) return Response.json({ error: "This survey link isn't valid." }, { status: 404 });
-    return Response.json({ name: "", survey: DEFAULT_SURVEY, leader: own.advisor, leaderMobile: own.mobile });
+    return Response.json({ name: "", survey: personal, leader: own.advisor, leaderMobile: own.mobile });
   }
   const rows = await sql`SELECT name, survey, leader, leader_mobile, active FROM events WHERE public_token = ${t}`;
   const e = rows[0];
