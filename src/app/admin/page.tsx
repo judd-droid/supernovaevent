@@ -217,14 +217,21 @@ export default function Admin() {
     if (allShownPicked) shown.forEach((r) => n.delete(r.id)); else shown.forEach((r) => n.add(r.id));
     return n;
   });
+  // pickTo is "a:<advisor>" (change the owner) or "e:<event id>" (change the event only).
   const moveSelected = async () => {
     const ids = [...picked];
-    if (!window.confirm(`Move ${ids.length} selected ${ids.length === 1 ? "lead" : "leads"} to ${pickTo}?`)) return;
+    const toEvent = pickTo.startsWith("e:") ? pickTo.slice(2) : "";
+    const target = toEvent ? evName.get(toEvent) ?? "the event" : pickTo.slice(2);
+    const what = `${ids.length} selected ${ids.length === 1 ? "survey" : "surveys"}`;
+    if (!window.confirm(toEvent
+      ? `Tag ${what} to ${target}? Each stays with its advisor; only the event changes.`
+      : `Move ${what} to ${target}?`)) return;
     const res = await fetch("/api/admin/responses", {
-      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids, advisor: pickTo }),
+      method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify(toEvent ? { ids, toEvent } : { ids, advisor: target }),
     });
     const d = await res.json().catch(() => ({}));
-    setNotice(res.ok ? `Moved ${d.moved} ${d.moved === 1 ? "lead" : "leads"} to ${pickTo}.` : d.error ?? "Couldn't move the leads.");
+    setNotice(res.ok ? `${toEvent ? "Tagged" : "Moved"} ${d.moved} ${d.moved === 1 ? "survey" : "surveys"} to ${target}.` : d.error ?? "Couldn't move the surveys.");
     if (res.ok) { setPicked(new Set()); setPickTo(""); }
     load();
   };
@@ -482,13 +489,18 @@ export default function Admin() {
             <input type="checkbox" checked={allShownPicked} onChange={pickAllShown} disabled={!shown.length} className="h-5 w-5 accent-[var(--foreground)]" />
             Select all shown
           </label>
-          <span className="flex-1 text-muted">{picked.size ? `${picked.size} selected` : "Tick surveys to move them together."}</span>
+          <span className="flex-1 text-muted">{picked.size ? `${picked.size} selected` : "Tick surveys to tag them to an event or move them to an advisor."}</span>
           {picked.size > 0 && (
             <>
               <select value={pickTo} onChange={(e) => setPickTo(e.target.value)} aria-label="Move selected to"
                 className="h-9 max-w-52 rounded-lg border border-line bg-white px-2">
-                <option value="">Move to…</option>
-                {advisors.map((x) => <option key={x}>{x}</option>)}
+                <option value="">Move or tag to…</option>
+                <optgroup label="Event (keeps the advisor)">
+                  {events.map((e) => <option key={e.id} value={`e:${e.id}`}>{e.name}</option>)}
+                </optgroup>
+                <optgroup label="Advisor (changes the owner)">
+                  {advisors.map((x) => <option key={x} value={`a:${x}`}>{x}</option>)}
+                </optgroup>
               </select>
               <button onClick={moveSelected} disabled={!pickTo} className="h-9 rounded-lg bg-foreground px-4 font-medium text-white disabled:opacity-40">Move selected</button>
               <button onClick={() => setPicked(new Set())} className="text-muted underline">Clear</button>

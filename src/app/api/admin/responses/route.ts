@@ -31,6 +31,19 @@ export async function PATCH(req: Request) {
   if (!sql) return notConfigured();
   const b = (await req.json().catch(() => ({}))) as { id?: string; ids?: string[]; from?: string; event?: string; advisor?: string; toEvent?: string; gather?: string[] };
 
+  // Tag the selected surveys to an event ({ ids, toEvent }). Only the event changes;
+  // the advisor, answers and contact stay as they are.
+  if (Array.isArray(b.ids) && b.toEvent) {
+    const ev = await sql`SELECT id, name FROM events WHERE id = ${b.toEvent}`;
+    if (!ev[0]) return Response.json({ error: "Event not found." }, { status: 404 });
+    const ids = b.ids.filter((x) => typeof x === "string").slice(0, 2000);
+    if (!ids.length) return Response.json({ error: "Choose surveys to tag." }, { status: 400 });
+    const moved = await sql`UPDATE responses SET event_id = ${ev[0].id},
+                              data = jsonb_set(data, '{eventName}', to_jsonb(${ev[0].name}::text))
+                            WHERE id = ANY(${ids}) AND event_id <> ${ev[0].id} RETURNING id`;
+    return Response.json({ ok: true, moved: moved.length });
+  }
+
   // Move the selected surveys ({ ids, advisor }).
   if (Array.isArray(b.ids)) {
     const to = String(b.advisor ?? "").trim();
