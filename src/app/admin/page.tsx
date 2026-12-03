@@ -51,6 +51,11 @@ export default function Admin() {
   const [moveTo, setMoveTo] = useState("");
   const [moveEvent, setMoveEvent] = useState("");
   const [notice, setNotice] = useState("");
+  // Gather personal-QR surveys (taken with advisors' own codes) into an event.
+  const [gatherFor, setGatherFor] = useState<string | null>(null);
+  const [gatherDate, setGatherDate] = useState("");
+  const [gatherRows, setGatherRows] = useState<Row[] | null>(null);
+  const [gatherPick, setGatherPick] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     const [e, r, q] = await Promise.all([
@@ -84,6 +89,33 @@ export default function Admin() {
     const res = await fetch("/api/admin/responses", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: r.id, toEvent }) });
     const d = await res.json().catch(() => ({}));
     setNotice(res.ok ? `Moved ${r.data.contact.name || "the survey"} to ${evName.get(toEvent)}.` : d.error ?? "Couldn't change the event.");
+    load();
+  };
+
+  const loadGather = async (e: Ev, day: string) => {
+    setGatherDate(day);
+    setGatherRows(null);
+    if (!day) return setGatherRows([]);
+    const d = await fetch(`/api/admin/responses?personalOn=${day}`).then((x) => x.json()).catch(() => ({}));
+    const found: Row[] = d.responses ?? [];
+    setGatherRows(found);
+    // Pre-tick the surveys of the event's own kind (sales surveys for a sales event).
+    setGatherPick(new Set(found.filter((r) => (r.data.survey ?? DEFAULT_SURVEY) === e.survey).map((r) => r.id)));
+  };
+  const openGather = (e: Ev) => {
+    if (gatherFor === e.id) return setGatherFor(null);
+    setGatherFor(e.id);
+    loadGather(e, e.date ? e.date.slice(0, 10) : "");
+  };
+  const gather = async (e: Ev) => {
+    const ids = [...gatherPick];
+    if (!window.confirm(`Add ${ids.length} ${ids.length === 1 ? "survey" : "surveys"} to ${e.name}? Each stays with its advisor; only the event changes.`)) return;
+    const res = await fetch("/api/admin/responses", {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ gather: ids, toEvent: e.id }),
+    });
+    const d = await res.json().catch(() => ({}));
+    setNotice(res.ok ? `Added ${d.moved} ${d.moved === 1 ? "survey" : "surveys"} to ${e.name}.` : d.error ?? "Couldn't add the surveys.");
+    if (res.ok) { setGatherFor(null); setGatherRows(null); }
     load();
   };
 
@@ -325,6 +357,8 @@ export default function Admin() {
                     className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm"><QrCode size={15} /> Booth QR code</a>
                   <a href={`/raffle/${e.id}`} target="_blank" rel="noopener"
                     className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm"><Ticket size={15} /> Raffle names</a>
+                  <button onClick={() => openGather(e)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm"><Plus size={15} /> Add personal-QR surveys</button>
                   <button onClick={() => saveEvent({ id: e.id, name: e.name, venue: e.venue, active: !e.active })}
                     className="h-9 rounded-full border border-line px-3 text-sm">{e.active ? "Close event" : "Reopen event"}</button>
                   <span className="flex-1" />
@@ -337,6 +371,42 @@ export default function Admin() {
                     <CalendarX size={15} /> Delete event
                   </button>
                 </div>
+                {gatherFor === e.id && (
+                  <div className="mt-3 rounded-lg border border-line bg-white p-3">
+                    <div className="flex flex-wrap items-end gap-3">
+                      <label className="text-sm text-muted">Surveys taken on
+                        <input type="date" value={gatherDate} onChange={(x) => loadGather(e, x.target.value)}
+                          className="mt-1 block h-9 rounded-lg border border-line bg-white px-2 text-foreground" />
+                      </label>
+                      <p className="flex-1 text-xs text-muted">These were taken with advisors&rsquo; personal QR codes, so they have no event yet. Adding them keeps each one with its advisor, answers and contact; only the event changes.</p>
+                    </div>
+                    {gatherRows === null ? <p className="mt-3 text-sm text-muted">Loading&hellip;</p>
+                      : gatherRows.length === 0 ? <p className="mt-3 text-sm text-muted">No personal-QR surveys on that date.</p>
+                      : (
+                        <>
+                          <div className="mt-3 max-h-80 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+                            {gatherRows.map((r) => (
+                              <label key={r.id} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm">
+                                <input type="checkbox" checked={gatherPick.has(r.id)}
+                                  onChange={() => setGatherPick((p) => { const n = new Set(p); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })} />
+                                <span className="w-32 shrink-0 font-medium">{r.advisor}</span>
+                                <span className="min-w-0 flex-1 truncate">{r.data.contact.name || "No name given"}</span>
+                                <span className="shrink-0 text-muted">{surveyLabel(r.data.survey ?? DEFAULT_SURVEY)} · {when(r.created_at)}</span>
+                              </label>
+                            ))}
+                          </div>
+                          <div className="mt-3 flex flex-wrap items-center gap-3">
+                            <span className="flex-1 text-sm text-muted">
+                              {gatherPick.size} of {gatherRows.length} ticked · {[...new Set(gatherRows.filter((r) => gatherPick.has(r.id)).map((r) => r.advisor))].join(", ") || "none"}
+                            </span>
+                            <button onClick={() => setGatherFor(null)} className="h-9 rounded-full border border-line px-4 text-sm">Cancel</button>
+                            <button onClick={() => gather(e)} disabled={!gatherPick.size}
+                              className="h-9 rounded-full bg-foreground px-4 text-sm font-medium text-white disabled:opacity-40">Add to {e.name}</button>
+                          </div>
+                        </>
+                      )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

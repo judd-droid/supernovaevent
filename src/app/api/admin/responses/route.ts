@@ -6,7 +6,17 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const sql = await db();
   if (!sql) return notConfigured();
-  const event = new URL(req.url).searchParams.get("event");
+  const q = new URL(req.url).searchParams;
+  const event = q.get("event");
+  // Personal-QR surveys (no event yet) taken on one Manila date, for gathering into an event.
+  const personalOn = q.get("personalOn");
+  if (personalOn) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(personalOn)) return Response.json({ error: "Pick a date." }, { status: 400 });
+    const rows = await sql`SELECT id, event_id, advisor, data, created_at, reassigned_from FROM responses
+                           WHERE event_id = '' AND (created_at AT TIME ZONE 'Asia/Manila')::date = ${personalOn}::date
+                           ORDER BY advisor, created_at`;
+    return Response.json({ responses: rows });
+  }
   const rows = event
     ? await sql`SELECT id, event_id, advisor, data, created_at, reassigned_from FROM responses WHERE event_id = ${event} ORDER BY created_at DESC`
     : await sql`SELECT id, event_id, advisor, data, created_at, reassigned_from FROM responses ORDER BY created_at DESC LIMIT 2000`;
@@ -19,7 +29,7 @@ export async function GET(req: Request) {
 export async function PATCH(req: Request) {
   const sql = await db();
   if (!sql) return notConfigured();
-  const b = (await req.json().catch(() => ({}))) as { id?: string; ids?: string[]; from?: string; event?: string; advisor?: string; toEvent?: string };
+  const b = (await req.json().catch(() => ({}))) as { id?: string; ids?: string[]; from?: string; event?: string; advisor?: string; toEvent?: string; gather?: string[] };
 
   // Move the selected surveys ({ ids, advisor }).
   if (Array.isArray(b.ids)) {
@@ -33,6 +43,19 @@ export async function PATCH(req: Request) {
       await sql`UPDATE reassign_requests SET status = 'superseded', decided_at = now() WHERE response_id = ANY(${done}) AND status = 'pending'`;
     }
     return Response.json({ ok: true, moved: done.length });
+  }
+
+  // Gather personal-QR surveys into an event ({ ids, toEvent }). Only surveys with no event
+  // move; the advisor, answers and contact stay as they are, so the leads keep working.
+  if (Array.isArray(b.gather) && b.toEvent) {
+    const ev = await sql`SELECT id, name FROM events WHERE id = ${b.toEvent}`;
+    if (!ev[0]) return Response.json({ error: "Event not found." }, { status: 404 });
+    const ids = b.gather.filter((x) => typeof x === "string").slice(0, 2000);
+    if (!ids.length) return Response.json({ error: "Choose surveys to gather." }, { status: 400 });
+    const moved = await sql`UPDATE responses SET event_id = ${ev[0].id},
+                              data = jsonb_set(data, '{eventName}', to_jsonb(${ev[0].name}::text))
+                            WHERE id = ANY(${ids}) AND event_id = '' RETURNING id`;
+    return Response.json({ ok: true, moved: moved.length });
   }
 
   // Correct the event one survey belongs to ({ id, toEvent }).
