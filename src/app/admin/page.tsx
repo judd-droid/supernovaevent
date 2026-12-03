@@ -33,6 +33,11 @@ const when = (iso: string) => new Intl.DateTimeFormat("en-PH", {
 }).format(new Date(iso));
 
 // Event names follow "Venue YYYY/MM/DD", e.g. "San Beda 2026/11/05".
+// The day a survey was taken, in Manila (YYYY-MM-DD).
+const manilaDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date(iso));
+// Survey list filter for personal-QR surveys, which belong to no event.
+const NO_EVENT = "__none";
+
 const suggestName = (venue: string, date: string) => [venue.trim(), date.replace(/-/g, "/")].filter(Boolean).join(" ");
 
 export default function Admin() {
@@ -60,7 +65,7 @@ export default function Admin() {
   const load = useCallback(async () => {
     const [e, r, q] = await Promise.all([
       fetch("/api/admin/events").then((x) => x.json()),
-      fetch(`/api/admin/responses${filter ? `?event=${filter}` : ""}`).then((x) => x.json()),
+      fetch(`/api/admin/responses${filter && filter !== NO_EVENT ? `?event=${filter}` : ""}`).then((x) => x.json()),
       fetch("/api/admin/requests").then((x) => x.json()),
     ]).catch(() => [{ error: "Couldn't reach the server." }, {}, {}]);
     setError(e.error ?? r.error ?? q.error ?? "");
@@ -179,6 +184,7 @@ export default function Admin() {
 
   // The surveys list: filtered by advisor and sorted; the count and CSV follow it.
   const [ownerFilter, setOwnerFilter] = useState("");
+  const [dayFilter, setDayFilter] = useState("");
   const [sort, setSort] = useState<SortKey>("newest");
   const shown = useMemo(() => {
     const interestRank = (r: Row) => {
@@ -188,7 +194,9 @@ export default function Admin() {
       return level * 2 + (r.data.consent && (r.data.contact.name || r.data.contact.mobile) ? 0 : 1);
     };
     const name = (r: Row) => (r.data.contact.name || "").trim().toLowerCase();
-    const list = rows.filter((r) => !ownerFilter || r.advisor === ownerFilter);
+    const list = rows.filter((r) => (!ownerFilter || r.advisor === ownerFilter)
+      && (!dayFilter || manilaDay(r.created_at) === dayFilter)
+      && (filter !== NO_EVENT || r.event_id === ""));
     const by: Record<SortKey, (a: Row, b: Row) => number> = {
       newest: (a, b) => b.created_at.localeCompare(a.created_at),
       oldest: (a, b) => a.created_at.localeCompare(b.created_at),
@@ -197,7 +205,7 @@ export default function Admin() {
       advisor: (a, b) => a.advisor.localeCompare(b.advisor) || b.created_at.localeCompare(a.created_at),
     };
     return [...list].sort(by[sort]);
-  }, [rows, ownerFilter, sort]);
+  }, [rows, ownerFilter, dayFilter, filter, sort]);
 
   // Move the selected surveys to one advisor.
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -254,7 +262,7 @@ export default function Admin() {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     const part = (s: string) => s.replace(/[^\w-]+/g, "-");
-    link.download = `survey-${filter ? part(evName.get(filter) ?? "event") : "all"}${ownerFilter ? `-${part(ownerFilter)}` : ""}.csv`;
+    link.download = `survey-${filter === NO_EVENT ? "personal-qr" : filter ? part(evName.get(filter) ?? "event") : "all"}${ownerFilter ? `-${part(ownerFilter)}` : ""}${dayFilter ? `-${dayFilter}` : ""}.csv`;
     link.click();
   };
 
@@ -445,8 +453,14 @@ export default function Admin() {
           <h2 className="flex-1 font-display text-lg font-semibold">Surveys ({shown.length}{shown.length !== rows.length ? ` of ${rows.length}` : ""})</h2>
           <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Event" className="h-10 max-w-56 rounded-lg border border-line bg-white px-2">
             <option value="">All events</option>
+            <option value={NO_EVENT}>No event (personal QR)</option>
             {events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
+          <span className="flex items-center gap-1">
+            <input type="date" value={dayFilter} onChange={(e) => setDayFilter(e.target.value)} aria-label="Date taken"
+              title="Surveys taken on this day (Manila time)" className="h-10 rounded-lg border border-line bg-white px-2" />
+            {dayFilter && <button onClick={() => setDayFilter("")} className="h-10 px-1 text-sm text-muted underline">All dates</button>}
+          </span>
           <select value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value)} aria-label="Advisor" className="h-10 max-w-48 rounded-lg border border-line bg-white px-2">
             <option value="">All advisors</option>
             {[...(ownerFilter && !owners.includes(ownerFilter) ? [ownerFilter] : []), ...owners].map((o) => <option key={o}>{o}</option>)}
