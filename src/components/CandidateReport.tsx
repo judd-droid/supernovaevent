@@ -6,7 +6,8 @@ import { CHANNEL_LABEL, pct } from "@/lib/stats";
 import { BAR, Bars, Card, Columns, PointsInfo, Tile } from "@/components/ReportParts";
 
 // The body of the event report for a Career Survey event. Respondents are candidates.
-export function CandidateReport({ rows, eventDate }: { rows: CandidateRow[]; eventDate: Date }) {
+// share: the summary for people outside the team (no respondent names or numbers).
+export function CandidateReport({ rows, eventDate, share = false }: { rows: CandidateRow[]; eventDate: Date; share?: boolean }) {
   const r = useMemo(() => candidateReport(rows, eventDate), [rows, eventDate]);
   const [allFollow, setAllFollow] = useState(false);
   const follow = allFollow ? r.follow : r.follow.slice(0, 15);
@@ -47,54 +48,56 @@ export function CandidateReport({ rows, eventDate }: { rows: CandidateRow[]; eve
             {r.byHour.length ? <Columns data={r.byHour} /> : <p className="text-sm text-muted">No times recorded.</p>}
           </Card>
 
-          <Card title="Candidates to call first" info={<PointsInfo points={CANDIDATE_POINTS} />} long newPage wide
-            note="Candidates ranked by points for interest and fit; ties go to whoever answered first. Reasons show what to open the call with.">
-            {!r.follow.length ? <p className="text-sm text-muted">No candidates with contact details yet.</p> : (
-              <>
-                <div data-table className="overflow-x-auto">
-                  <table className="w-full min-w-[50rem] text-left text-sm">
-                    <thead className="text-muted">
-                      <tr className="border-b border-line">
-                        <th className="py-2.5 pr-6 font-medium">#</th><th className="py-2.5 pr-6 font-medium">Name</th><th className="py-2.5 pr-6 font-medium">Mobile</th>
-                        <th className="py-2.5 pr-6 font-medium">Owner</th><th className="w-44 py-2.5 pr-6 font-medium">Prefers</th>
-                        <th className="py-2.5 pr-6 text-right font-medium">Points</th><th className="py-2.5 font-medium">Why call</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {follow.map((f, i) => {
-                        const a = f.row.data.answers, c = f.row.data.contact;
-                        return (
-                          <tr key={f.row.id} className="border-b border-line align-top last:border-0">
-                            <td className="py-2.5 pr-6 tabular-nums text-muted">{i + 1}</td>
-                            <td className="py-2.5 pr-6 font-medium">{c.name || "No name"}</td>
-                            <td className="whitespace-nowrap py-2.5 pr-6 tabular-nums">{c.mobile || "-"}</td>
-                            <td className="py-2.5 pr-6">{f.row.advisor}</td>
-                            <td className="py-2.5 pr-6 text-muted">{[(a.contactBy ?? []).map(cshort).join(", "), a.contactWhen].filter(Boolean).join(" · ") || "-"}</td>
-                            <td className="py-2.5 pr-6 text-right font-semibold tabular-nums">{f.score}</td>
-                            <td className="py-2.5">
-                              {f.reasons.map((x, j) => (
-                                <span key={x.text}>{j > 0 && " · "}{x.text} <span className="whitespace-nowrap tabular-nums text-muted">+{x.pts}</span></span>
-                              ))}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                {r.follow.length > 15 && (
-                  <button onClick={() => setAllFollow((v) => !v)} className="mt-3 text-sm text-muted underline print:hidden">
-                    {allFollow ? "Show the top 15" : `Show all ${r.follow.length}`}
-                  </button>
-                )}
-                {r.follow.length > 15 && !allFollow && (
-                  <p className="mt-2 hidden text-xs text-muted print:block">
-                    The top 15 of {r.follow.length} candidates. To print them all, tap &ldquo;Show all&rdquo; on the report before printing.
-                  </p>
-                )}
-              </>
-            )}
-          </Card>
+          {!share && (
+            <Card title="Candidates to call first" info={<PointsInfo points={CANDIDATE_POINTS} />} long newPage wide
+              note="Candidates ranked by points for interest and fit; ties go to whoever answered first. Reasons show what to open the call with.">
+              {!r.follow.length ? <p className="text-sm text-muted">No candidates with contact details yet.</p> : (
+                <>
+                  <div data-table className="overflow-x-auto">
+                    <table className="w-full min-w-[50rem] text-left text-sm">
+                      <thead className="text-muted">
+                        <tr className="border-b border-line">
+                          <th className="py-2.5 pr-6 font-medium">#</th><th className="py-2.5 pr-6 font-medium">Name</th><th className="py-2.5 pr-6 font-medium">Mobile</th>
+                          <th className="py-2.5 pr-6 font-medium">Owner</th><th className="w-44 py-2.5 pr-6 font-medium">Prefers</th>
+                          <th className="py-2.5 pr-6 text-right font-medium">Points</th><th className="py-2.5 font-medium">Why call</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {follow.map((f, i) => {
+                          const a = f.row.data.answers, c = f.row.data.contact;
+                          return (
+                            <tr key={f.row.id} className="border-b border-line align-top last:border-0">
+                              <td className="py-2.5 pr-6 tabular-nums text-muted">{i + 1}</td>
+                              <td className="py-2.5 pr-6 font-medium">{c.name || "No name"}</td>
+                              <td className="whitespace-nowrap py-2.5 pr-6 tabular-nums">{c.mobile || "-"}</td>
+                              <td className="py-2.5 pr-6">{f.row.advisor}</td>
+                              <td className="py-2.5 pr-6 text-muted">{[(a.contactBy ?? []).map(cshort).join(", "), a.contactWhen].filter(Boolean).join(" · ") || "-"}</td>
+                              <td className="py-2.5 pr-6 text-right font-semibold tabular-nums">{f.score}</td>
+                              <td className="py-2.5">
+                                {f.reasons.map((x, j) => (
+                                  <span key={x.text}>{j > 0 && " · "}{x.text} <span className="whitespace-nowrap tabular-nums text-muted">+{x.pts}</span></span>
+                                ))}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  {r.follow.length > 15 && (
+                    <button onClick={() => setAllFollow((v) => !v)} className="mt-3 text-sm text-muted underline print:hidden">
+                      {allFollow ? "Show the top 15" : `Show all ${r.follow.length}`}
+                    </button>
+                  )}
+                  {r.follow.length > 15 && !allFollow && (
+                    <p className="mt-2 hidden text-xs text-muted print:block">
+                      The top 15 of {r.follow.length} candidates. To print them all, tap &ldquo;Show all&rdquo; on the report before printing.
+                    </p>
+                  )}
+                </>
+              )}
+            </Card>
+          )}
 
           <Card title="By advisor" note="Surveys each advisor owns now, including candidates moved to them." wide>
             <div data-table className="overflow-x-auto">

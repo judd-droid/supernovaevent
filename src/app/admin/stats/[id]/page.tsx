@@ -17,6 +17,8 @@ export default function Stats({ params }: { params: Promise<{ id: string }> }) {
   const [rows, setRows] = useState<StatRow[] | null>(null);
   const [error, setError] = useState("");
   const [allFollow, setAllFollow] = useState(false);
+  // The summary for people outside the team (e.g. AIA Marketing): no respondent names or numbers.
+  const [share, setShare] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -32,7 +34,12 @@ export default function Stats({ params }: { params: Promise<{ id: string }> }) {
   }, [id]);
 
   const candidates = !!ev && isCandidateSurvey(ev.survey);
-  const r = useMemo(() => (rows && ev && !isCandidateSurvey(ev.survey) ? report(rows, ev.date ? new Date(`${ev.date}T12:00:00+08:00`) : new Date()) : null), [rows, ev]);
+  // A sales event can also hold Career Surveys (recruitment leads); they're counted
+  // apart so the sales figures cover sales surveys only.
+  const isCareer = (x: StatRow) => isCandidateSurvey((x.data as { survey?: string }).survey);
+  const career = useMemo(() => (rows && ev && !isCandidateSurvey(ev.survey) ? rows.filter(isCareer) : []), [rows, ev]);
+  const r = useMemo(() => (rows && ev && !isCandidateSurvey(ev.survey)
+    ? report(rows.filter((x) => !isCareer(x)), ev.date ? new Date(`${ev.date}T12:00:00+08:00`) : new Date()) : null), [rows, ev]);
 
   if (error) return <main className="mx-auto max-w-5xl px-5 py-10"><p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">{error}</p></main>;
   if (!ev || !rows || (!r && !candidates)) return <main className="mx-auto max-w-5xl px-5 py-10 text-sm text-muted">Loading the report…</main>;
@@ -45,6 +52,10 @@ export default function Stats({ params }: { params: Promise<{ id: string }> }) {
         <Link href="/admin" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium">
           <ArrowLeft size={15} /> Back to admin
         </Link>
+        <div className="ml-auto flex rounded-full border border-line bg-surface p-0.5 text-sm" role="group" aria-label="Report version">
+          <button onClick={() => setShare(false)} className={`h-8 rounded-full px-3 ${!share ? "bg-foreground font-medium text-white" : "text-muted"}`}>Full report</button>
+          <button onClick={() => setShare(true)} className={`h-8 rounded-full px-3 ${share ? "bg-foreground font-medium text-white" : "text-muted"}`}>Summary to share</button>
+        </div>
         <button onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium">
           <Printer size={15} /> Print or save as PDF
         </button>
@@ -54,7 +65,7 @@ export default function Stats({ params }: { params: Promise<{ id: string }> }) {
       <div className="hidden items-center justify-between border-b border-line pb-3 print:flex">
         <img src="/supernova-logo.png" alt="Supernova" className="h-6 w-auto" />
         <div className="text-right text-[10px] leading-tight text-muted">
-          <div className="font-medium text-foreground">Event report</div>
+          <div className="font-medium text-foreground">{share ? "Event summary" : "Event report"}</div>
           <div>Printed {new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" }).format(new Date())}</div>
         </div>
       </div>
@@ -62,11 +73,11 @@ export default function Stats({ params }: { params: Promise<{ id: string }> }) {
       <h1 className="mt-6 font-display text-2xl font-bold tracking-tight print:mt-4 print:text-xl">{ev.name}</h1>
       <div className="mt-2 h-1 w-12 rounded bg-accent" />
       <p className="mt-3 text-sm text-muted">
-        Event report · {surveyLabel(ev.survey)}{ev.leader ? ` · Team leader: ${ev.leader}` : ""} · {ev.active ? "Open" : "Closed"}
+        {share ? "Event summary" : "Event report"} · {surveyLabel(ev.survey)}{ev.leader ? ` · Team leader: ${ev.leader}` : ""} · {ev.active ? "Open" : "Closed"}
       </p>
 
       {candidates ? (
-        <CandidateReport rows={rows as unknown as CandidateRow[]} eventDate={ev.date ? new Date(`${ev.date}T12:00:00+08:00`) : new Date()} />
+        <CandidateReport share={share} rows={rows as unknown as CandidateRow[]} eventDate={ev.date ? new Date(`${ev.date}T12:00:00+08:00`) : new Date()} />
       ) : !r ? null : !r.total ? (
         <p className="mt-8 rounded-xl border border-line bg-surface px-4 py-8 text-center text-muted">No surveys for this event yet.</p>
       ) : (
@@ -80,6 +91,13 @@ export default function Stats({ params }: { params: Promise<{ id: string }> }) {
             <Tile label="Want more info" value={r.maybe} sub={`${pct(r.maybe, r.total)}% of surveys`} />
             <Tile label="To call this week" value={r.hot} sub="Leads who said yes or maybe" />
           </div>
+
+          {career.length > 0 && (
+            <section className="bg-surface p-5 text-[15px]">
+              <span className="font-semibold">Recruitment leads:</span> {career.length} {career.length === 1 ? "person" : "people"} also answered the Career Survey
+              {" "}({career.filter(contactable).length} left contact details). They aren&rsquo;t in the figures above.
+            </section>
+          )}
 
           {r.takeaways.length > 0 && (
             <section data-takeaways className="bg-surface p-5">
@@ -104,53 +122,55 @@ export default function Stats({ params }: { params: Promise<{ id: string }> }) {
               {r.byHour.length ? <Columns data={r.byHour} /> : <p className="text-sm text-muted">No times recorded.</p>}
             </Card>
 
-            <Card title="Who to call first" info={<PointsInfo points={POINTS} />} long newPage note="Leads ranked by points for interest and need; ties go to whoever answered first. Reasons show what to open the conversation with." wide>
-              {!r.follow.length ? <p className="text-sm text-muted">No leads with contact details yet.</p> : (
-                <>
-                  <div data-table className="overflow-x-auto">
-                    <table className="w-full min-w-[50rem] text-left text-sm">
-                      <thead className="text-muted">
-                        <tr className="border-b border-line">
-                          <th className="py-2.5 pr-6 font-medium">#</th><th className="py-2.5 pr-6 font-medium">Name</th><th className="py-2.5 pr-6 font-medium">Mobile</th>
-                          <th className="py-2.5 pr-6 font-medium">Owner</th><th className="w-44 py-2.5 pr-6 font-medium">Prefers</th>
-                          <th className="py-2.5 pr-6 text-right font-medium">Points</th><th className="py-2.5 font-medium">Why call</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {follow.map((f, i) => {
-                          const a = f.row.data.answers, c = f.row.data.contact;
-                          return (
-                            <tr key={f.row.id} className="border-b border-line align-top last:border-0">
-                              <td className="py-2.5 pr-6 tabular-nums text-muted">{i + 1}</td>
-                              <td className="py-2.5 pr-6 font-medium">{c.name || "No name"}</td>
-                              <td className="whitespace-nowrap py-2.5 pr-6 tabular-nums">{c.mobile || "-"}</td>
-                              <td className="py-2.5 pr-6">{f.row.advisor}</td>
-                              <td className="py-2.5 pr-6 text-muted">{[a.contactBy.map(short).join(", "), a.contactWhen].filter(Boolean).join(" · ") || "-"}</td>
-                              <td className="py-2.5 pr-6 text-right font-semibold tabular-nums">{f.score}</td>
-                              <td className="py-2.5">
-                                {f.reasons.map((x, j) => (
-                                  <span key={x.text}>{j > 0 && " · "}{x.text} <span className="whitespace-nowrap tabular-nums text-muted">+{x.pts}</span></span>
-                                ))}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  {r.follow.length > 15 && (
-                    <button onClick={() => setAllFollow((v) => !v)} className="mt-3 text-sm text-muted underline print:hidden">
-                      {allFollow ? "Show the top 15" : `Show all ${r.follow.length}`}
-                    </button>
-                  )}
-                  {r.follow.length > 15 && !allFollow && (
-                    <p className="mt-2 hidden text-xs text-muted print:block">
-                      The top 15 of {r.follow.length} leads. To print them all, tap &ldquo;Show all&rdquo; on the report before printing.
-                    </p>
-                  )}
-                </>
-              )}
-            </Card>
+            {!share && (
+              <Card title="Who to call first" info={<PointsInfo points={POINTS} />} long newPage note="Leads ranked by points for interest and need; ties go to whoever answered first. Reasons show what to open the conversation with." wide>
+                {!r.follow.length ? <p className="text-sm text-muted">No leads with contact details yet.</p> : (
+                  <>
+                    <div data-table className="overflow-x-auto">
+                      <table className="w-full min-w-[50rem] text-left text-sm">
+                        <thead className="text-muted">
+                          <tr className="border-b border-line">
+                            <th className="py-2.5 pr-6 font-medium">#</th><th className="py-2.5 pr-6 font-medium">Name</th><th className="py-2.5 pr-6 font-medium">Mobile</th>
+                            <th className="py-2.5 pr-6 font-medium">Owner</th><th className="w-44 py-2.5 pr-6 font-medium">Prefers</th>
+                            <th className="py-2.5 pr-6 text-right font-medium">Points</th><th className="py-2.5 font-medium">Why call</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {follow.map((f, i) => {
+                            const a = f.row.data.answers, c = f.row.data.contact;
+                            return (
+                              <tr key={f.row.id} className="border-b border-line align-top last:border-0">
+                                <td className="py-2.5 pr-6 tabular-nums text-muted">{i + 1}</td>
+                                <td className="py-2.5 pr-6 font-medium">{c.name || "No name"}</td>
+                                <td className="whitespace-nowrap py-2.5 pr-6 tabular-nums">{c.mobile || "-"}</td>
+                                <td className="py-2.5 pr-6">{f.row.advisor}</td>
+                                <td className="py-2.5 pr-6 text-muted">{[a.contactBy.map(short).join(", "), a.contactWhen].filter(Boolean).join(" · ") || "-"}</td>
+                                <td className="py-2.5 pr-6 text-right font-semibold tabular-nums">{f.score}</td>
+                                <td className="py-2.5">
+                                  {f.reasons.map((x, j) => (
+                                    <span key={x.text}>{j > 0 && " · "}{x.text} <span className="whitespace-nowrap tabular-nums text-muted">+{x.pts}</span></span>
+                                  ))}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                    {r.follow.length > 15 && (
+                      <button onClick={() => setAllFollow((v) => !v)} className="mt-3 text-sm text-muted underline print:hidden">
+                        {allFollow ? "Show the top 15" : `Show all ${r.follow.length}`}
+                      </button>
+                    )}
+                    {r.follow.length > 15 && !allFollow && (
+                      <p className="mt-2 hidden text-xs text-muted print:block">
+                        The top 15 of {r.follow.length} leads. To print them all, tap &ldquo;Show all&rdquo; on the report before printing.
+                      </p>
+                    )}
+                  </>
+                )}
+              </Card>
+            )}
 
             <Card title="By advisor" note="Surveys each advisor owns now, including leads moved to them." wide>
               <div data-table className="overflow-x-auto">
