@@ -1,4 +1,4 @@
-import { db, notConfigured } from "@/lib/db";
+import { db, notConfigured, rememberMobile } from "@/lib/db";
 import { PERSONAL_CAREER_TOKEN, PERSONAL_TOKEN, personalSurvey, qrSig } from "@/lib/qrsign";
 import { deviceHasAdvisor } from "@/lib/advisor-cookie";
 
@@ -19,6 +19,8 @@ export async function GET(req: Request) {
   if (!(await deviceHasAdvisor(req, advisor))) {
     return Response.json({ error: "Confirm your agent code on this device to open your QR code.", reconfirm: true }, { status: 403 });
   }
+  // The advisor's own number, remembered so it can fill in when they lead an event.
+  await rememberMobile(sql, advisor, mobile).catch(() => {});
   if (!id) {
     // kind=career: the recruitment code (Career Survey); otherwise the sales code.
     const token = p.get("kind") === "career" ? PERSONAL_CAREER_TOKEN : PERSONAL_TOKEN;

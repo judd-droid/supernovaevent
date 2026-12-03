@@ -1,4 +1,4 @@
-import { db, notConfigured } from "@/lib/db";
+import { db, mobileOf, notConfigured, rememberMobile } from "@/lib/db";
 import { DEFAULT_SURVEY, isSurvey } from "@/lib/surveys";
 
 export const dynamic = "force-dynamic";
@@ -28,10 +28,19 @@ export async function POST(req: Request) {
               venue = ${venue}, active = COALESCE(${b.active ?? null}::boolean, active),
               survey = COALESCE(${survey}, survey) WHERE id = ${b.id}`;
     if (b.leader !== undefined) {
-      await sql`UPDATE events SET leader = NULLIF(${String(b.leader).trim()}, '') WHERE id = ${b.id}`;
+      const leader = String(b.leader).trim();
+      await sql`UPDATE events SET leader = NULLIF(${leader}, '') WHERE id = ${b.id}`;
+      // A new leader brings their remembered number (or none), unless one was given too.
+      if (b.leaderMobile === undefined) {
+        const m = leader ? await mobileOf(sql, leader) : "";
+        await sql`UPDATE events SET leader_mobile = ${m} WHERE id = ${b.id}`;
+      }
     }
     if (b.leaderMobile !== undefined) {
-      await sql`UPDATE events SET leader_mobile = ${String(b.leaderMobile).trim()} WHERE id = ${b.id}`;
+      const m = String(b.leaderMobile).trim();
+      await sql`UPDATE events SET leader_mobile = ${m} WHERE id = ${b.id}`;
+      const ev = await sql`SELECT leader FROM events WHERE id = ${b.id}`;
+      if (ev[0]?.leader) await rememberMobile(sql, ev[0].leader as string, m);
     }
     return Response.json({ ok: true, id: b.id });
   }
