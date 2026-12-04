@@ -342,49 +342,53 @@ export default function Admin() {
           <div className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
             {events.map((e) => (
               <div key={e.id} className="px-4 py-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="min-w-0 flex-1">
+                {/* Phones: name on top, settings stacked full width, actions in a two-column grid, deletes apart at the bottom. */}
+                <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
+                  <div className="min-w-0 md:flex-1">
                     <div className="font-medium">{e.name}</div>
                     <div className="text-sm text-muted">{surveyLabel(e.survey)} · {e.responses} surveys · {e.active ? "Open to advisors" : "Closed"}</div>
                   </div>
-                  {/* The team leader owns surveys respondents answer themselves from the booth QR code. */}
-                  <label className="flex items-center gap-2 text-sm text-muted">Team leader
-                    <select value={e.leader ?? ""} onChange={(x) => saveEvent({ id: e.id, name: e.name, venue: e.venue, leader: x.target.value })}
-                      className="h-9 max-w-48 rounded-lg border border-line bg-white px-2 text-foreground">
-                      <option value="">None (booth QR off)</option>
-                      {[...(e.leader && !advisors.includes(e.leader) ? [e.leader] : []), ...advisors].map((x) => <option key={x}>{x}</option>)}
-                    </select>
-                  </label>
-                  <input key={`${e.id}-${e.leader_mobile}`} defaultValue={e.leader_mobile} inputMode="tel" placeholder="Leader's mobile"
-                    onBlur={(x) => x.target.value.trim() !== e.leader_mobile && saveEvent({ id: e.id, name: e.name, venue: e.venue, leaderMobile: x.target.value })}
-                    className="h-9 w-36 rounded-lg border border-line bg-white px-2 text-sm" />
-                  {SURVEYS.length > 1 && (
-                    <select value={e.survey} onChange={(x) => saveEvent({ id: e.id, name: e.name, venue: e.venue, survey: x.target.value })}
-                      className="h-9 rounded-lg border border-line bg-white px-2 text-sm">
-                      {SURVEYS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                    </select>
-                  )}
+                  <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-3">
+                    {/* The team leader owns surveys respondents answer themselves from the booth QR code. */}
+                    <label className="col-span-2 flex items-center gap-2 text-sm text-muted">Team leader
+                      <select value={e.leader ?? ""} onChange={(x) => saveEvent({ id: e.id, name: e.name, venue: e.venue, leader: x.target.value })}
+                        className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-white px-2 text-foreground md:max-w-48 md:flex-none">
+                        <option value="">None (booth QR off)</option>
+                        {[...(e.leader && !advisors.includes(e.leader) ? [e.leader] : []), ...advisors].map((x) => <option key={x}>{x}</option>)}
+                      </select>
+                    </label>
+                    <input key={`${e.id}-${e.leader_mobile}`} defaultValue={e.leader_mobile} inputMode="tel" placeholder="Leader's mobile"
+                      onBlur={(x) => x.target.value.trim() !== e.leader_mobile && saveEvent({ id: e.id, name: e.name, venue: e.venue, leaderMobile: x.target.value })}
+                      className={`h-9 w-full min-w-0 rounded-lg border border-line bg-white px-2 text-sm md:w-36 ${SURVEYS.length > 1 ? "" : "col-span-2"}`} />
+                    {SURVEYS.length > 1 && (
+                      <select value={e.survey} onChange={(x) => saveEvent({ id: e.id, name: e.name, venue: e.venue, survey: x.target.value })}
+                        className="h-9 w-full min-w-0 rounded-lg border border-line bg-white px-2 text-sm md:w-auto">
+                        {SURVEYS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                      </select>
+                    )}
+                  </div>
                 </div>
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <div className="mt-3 grid grid-cols-2 gap-2 md:mt-2.5 md:flex md:flex-wrap md:items-center">
                   <Link href={`/admin/stats/${e.id}`}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium text-white"><ChartColumn size={15} /> Stats</Link>
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium text-white"><ChartColumn size={15} /> Stats</Link>
                   <a href={`/event-qr/${e.id}`} target="_blank" rel="noopener"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm"><QrCode size={15} /> Booth QR code</a>
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-line px-3 text-sm"><QrCode size={15} /> Booth QR code</a>
                   <a href={`/raffle/${e.id}`} target="_blank" rel="noopener"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm"><Ticket size={15} /> Raffle names</a>
-                  <button onClick={() => openGather(e)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm"><Plus size={15} /> Add personal-QR surveys</button>
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-line px-3 text-sm"><Ticket size={15} /> Raffle names</a>
                   <button onClick={() => saveEvent({ id: e.id, name: e.name, venue: e.venue, active: !e.active })}
                     className="h-9 rounded-full border border-line px-3 text-sm">{e.active ? "Close event" : "Reopen event"}</button>
-                  <span className="flex-1" />
-                  <button onClick={() => purge(e)} disabled={!e.responses}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm text-accent disabled:opacity-40">
-                    <Trash2 size={15} /> Delete surveys and leads
-                  </button>
-                  <button onClick={() => deleteEvent(e)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-accent-line px-3 text-sm text-accent">
-                    <CalendarX size={15} /> Delete event
-                  </button>
+                  <button onClick={() => openGather(e)}
+                    className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-line px-3 text-sm"><Plus size={15} /> Add personal-QR surveys</button>
+                  <div className="col-span-2 mt-1 flex flex-wrap gap-2 border-t border-line pt-3 md:ml-auto md:mt-0 md:border-0 md:pt-0">
+                    <button onClick={() => purge(e)} disabled={!e.responses}
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-line px-3 text-sm text-accent disabled:opacity-40 md:flex-none">
+                      <Trash2 size={15} /> Delete surveys and leads
+                    </button>
+                    <button onClick={() => deleteEvent(e)}
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-accent-line px-3 text-sm text-accent md:flex-none">
+                      <CalendarX size={15} /> Delete event
+                    </button>
+                  </div>
                 </div>
                 {gatherFor === e.id && (
                   <div className="mt-3 rounded-lg border border-line bg-white p-3">
